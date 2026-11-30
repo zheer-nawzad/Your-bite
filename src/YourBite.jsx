@@ -162,6 +162,12 @@ const DICT = {
     admin_activate: "Activate",
     admin_ok: "Done — {email} is now {plan}{until}",
     admin_not_found: "No account with that email.",
+    admin_subs_title: "Pro & Pro+ members",
+    admin_subs_refresh: "Refresh",
+    admin_subs_empty: "No one has an active paid plan right now.",
+    admin_subs_left: "{n} days left",
+    admin_subs_remove: "Remove",
+    admin_subs_confirm: "Tap to confirm",
     log_title: "Today's log", log_all: "All", log_meals: "Meals", log_exercise_tab: "Exercise",
     log_empty: "Nothing logged yet.", log_view_future: "You can't log a day that hasn't happened yet.",
     log_delete: "Remove",
@@ -403,6 +409,12 @@ const DICT = {
     admin_activate: "تفعيل",
     admin_ok: "تم — {email} الآن على {plan}{until}",
     admin_not_found: "لا يوجد حساب بهذا البريد.",
+    admin_subs_title: "مشتركو Pro و Pro+",
+    admin_subs_refresh: "تحديث",
+    admin_subs_empty: "لا يوجد أحد على خطة مدفوعة حاليًا.",
+    admin_subs_left: "متبقٍ {n} يوم",
+    admin_subs_remove: "إزالة",
+    admin_subs_confirm: "اضغط للتأكيد",
     log_title: "سجلّ اليوم", log_all: "الكل", log_meals: "الوجبات", log_exercise_tab: "التمارين",
     log_empty: "لم يُسجَّل أي شيء بعد.", log_view_future: "لا يمكنك تسجيل يوم لم يأتِ بعد.",
     log_delete: "إزالة",
@@ -644,6 +656,12 @@ const DICT = {
     admin_activate: "چالاککردن",
     admin_ok: "تەواو — {email} ئێستا {plan} ـە{until}",
     admin_not_found: "هیچ هەژمارێک بەم ئیمەیڵە نییە.",
+    admin_subs_title: "بەشداربووانی Pro و Pro+",
+    admin_subs_refresh: "نوێکردنەوە",
+    admin_subs_empty: "ئێستا کەس پلانی پارەدراوی چالاکی نییە.",
+    admin_subs_left: "{n} ڕۆژ ماوە",
+    admin_subs_remove: "لابردن",
+    admin_subs_confirm: "دووبارە دابگرە بۆ دڵنیابوون",
     log_title: "تۆماری ئەمڕۆ", log_all: "هەموو", log_meals: "خواردنەکان", log_exercise_tab: "ڕاهێنانەکان",
     log_empty: "هێشتا هیچ شتێک تۆمار نەکراوە.", log_view_future: "ناتوانیت ڕۆژێک تۆمار بکەیت کە هێشتا نەهاتووە.",
     log_delete: "لابردن",
@@ -4898,6 +4916,72 @@ function AdminPlanPanel() {
         </Button>
       </div>
       {msg && <div style={{ fontSize: 12.5, marginTop: 10, color: msg.ok ? TOKENS.herbDeep : TOKENS.clay }}>{msg.text}</div>}
+      <AdminSubscribersList refreshKey={msg} />
+    </div>
+  );
+}
+
+// Admin: who is on Pro / Pro+ right now, how long they have left, and a way to remove it.
+function AdminSubscribersList({ refreshKey }) {
+  const t = useT();
+  const { lang } = usePlan();
+  const [users, setUsers] = useState(null);
+  const [err, setErr] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+  const [removingId, setRemovingId] = useState(null);
+
+  const load = useCallback(async () => {
+    setErr(null);
+    try { const r = await billingCall("admin_list"); setUsers(r.users || []); }
+    catch (e) { setErr(`${t.up_err} (${e.message})`); }
+  }, [t]);
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  async function remove(u) {
+    if (confirmId !== u.userId) { setConfirmId(u.userId); return; }
+    setRemovingId(u.userId);
+    try { await billingCall("admin_remove", { userId: u.userId }); setConfirmId(null); await load(); }
+    catch (e) { setErr(`${t.up_err} (${e.message})`); }
+    finally { setRemovingId(null); }
+  }
+
+  const daysLeft = (iso) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000));
+
+  return (
+    <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${TOKENS.line}` }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+        <div style={{ fontWeight: 700, fontSize: 13.5, color: TOKENS.ink }}>
+          {t.admin_subs_title}{users ? ` (${users.length})` : ""}
+        </div>
+        <button onClick={load} style={{ background: "none", border: "none", cursor: "pointer", color: TOKENS.herbDeep, fontSize: 12.5, fontWeight: 700, fontFamily: "var(--font-body)" }}>
+          {t.admin_subs_refresh}
+        </button>
+      </div>
+      {err && <div style={{ fontSize: 12.5, color: TOKENS.clay, marginBottom: 6 }}>{err}</div>}
+      {!users && !err && <Loader2 size={16} className="spin" color={TOKENS.inkSoft} />}
+      {users && users.length === 0 && <div style={{ fontSize: 12.5, color: TOKENS.inkSoft }}>{t.admin_subs_empty}</div>}
+      {users && users.map((u) => {
+        const left = daysLeft(u.paidUntil);
+        const confirming = confirmId === u.userId;
+        return (
+          <div key={u.userId} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 0", borderBottom: `1px solid ${TOKENS.line}` }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div dir="ltr" style={{ fontSize: 13, fontWeight: 600, color: TOKENS.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "start" }}>{u.email}</div>
+              <div style={{ fontSize: 11.5, color: left <= 3 ? TOKENS.clay : TOKENS.inkSoft, marginTop: 2 }}>
+                <span style={{ fontWeight: 800, color: TOKENS.herbDeep }}>{tierLabel(t, u.tier)}</span>
+                {" · "}{fill(t.admin_subs_left, { n: left })}{" · "}{fmtDate(u.paidUntil, lang)}
+              </div>
+            </div>
+            <button onClick={() => remove(u)} disabled={removingId === u.userId} style={{
+              flexShrink: 0, padding: "6px 10px", borderRadius: 10, cursor: "pointer",
+              border: `1.5px solid ${TOKENS.clay}`, background: confirming ? TOKENS.clay : "transparent",
+              color: confirming ? TOKENS.cream : TOKENS.clay, fontSize: 12, fontWeight: 700, fontFamily: "var(--font-body)",
+            }}>
+              {removingId === u.userId ? <Loader2 size={13} className="spin" /> : confirming ? t.admin_subs_confirm : t.admin_subs_remove}
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

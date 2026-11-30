@@ -156,6 +156,37 @@ Deno.serve(async (req) => {
       return json({ ok: true, plan: await getPlan(admin, targetId as string) });
     }
 
+    // Admin: everyone with an active Pro / Pro+ plan, soonest-ending first.
+    if (action === "admin_list") {
+      if (!isAdminEmail(user.email)) return json({ error: "forbidden" }, 403);
+      const { data: rows, error } = await admin.from("user_plans")
+        .select("user_id, tier, paid_until")
+        .in("tier", ["pro", "pro_plus"])
+        .gt("paid_until", new Date().toISOString())
+        .order("paid_until", { ascending: true })
+        .limit(500);
+      if (error) throw error;
+      const users = await Promise.all((rows || []).map(async (r) => {
+        const { data } = await admin.auth.admin.getUserById(r.user_id);
+        return { userId: r.user_id, email: data?.user?.email || "—", tier: r.tier, paidUntil: r.paid_until };
+      }));
+      return json({ users });
+    }
+
+    // Admin: take a paid plan away (back to Free) — by user id from the list.
+    if (action === "admin_remove") {
+      if (!isAdminEmail(user.email)) return json({ error: "forbidden" }, 403);
+      const targetId = String(body.userId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(targetId)) return json({ error: "bad_user" }, 400);
+      const id = `manual-${crypto.randomUUID()}`;
+      const { error } = await admin.from("payments").insert({
+        id, user_id: targetId, tier: "free", amount: 0, days: 0, method: "manual", status: "PAID",
+      });
+      if (error) throw error;
+      await admin.rpc("apply_payment", { p_id: id });
+      return json({ ok: true });
+    }
+
     return json({ error: "unknown_action" }, 400);
   } catch (e) {
     console.error(e);
