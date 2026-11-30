@@ -5243,14 +5243,9 @@ export default function App() {
         `}</style>
 
         <div style={{ padding: "18px 18px 0", maxWidth: 480, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 10, background: TOKENS.herb, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <Flame size={18} color={TOKENS.saffron} />
-            </div>
-            <div>
-              <div style={{ fontFamily: "var(--font-display)", fontSize: 17, fontWeight: 600, color: TOKENS.herbDeep, lineHeight: 1.1 }}>{t.appName}</div>
-              <div style={{ fontSize: 10.5, color: TOKENS.inkSoft }}>{t.tagline}</div>
-            </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3 }}>
+            <img src="/logo-splash.png" alt="YourBite" width="640" height="123" style={{ height: 24, width: "auto", display: "block" }} />
+            <div style={{ fontSize: 10.5, color: TOKENS.inkSoft }}>{t.tagline}</div>
           </div>
           <div style={{ position: "relative" }}>
             <button
