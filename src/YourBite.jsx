@@ -1324,9 +1324,9 @@ function fmtIQD(n) { return Number(n || 0).toLocaleString("en-US"); }
 // Kurdish is a lower-resource language where the strongest model helps most.
 // Everything else stays on the cheaper/faster Haiku.
 async function callClaude(content, maxTokens = 500, lang, opts = {}) {
-  const model = opts.model || (lang === "ckb" ? "claude-opus-5" : "claude-haiku-4-5-20251001");
+  const model = opts.model || (lang === "ckb" ? "claude-opus-5-5" : "claude-haiku-4-5-20251001");
   // Opus 5 / Sonnet 5 think adaptively and those tokens count against max_tokens.
-  const thinks = model === "claude-opus-5" || model === "claude-sonnet-5";
+  const thinks = model === "claude-opus-5-5" || model === "claude-opus-5" || model === "claude-sonnet-5";
   let response;
   try {
     response = await callAiProxy({
@@ -1949,9 +1949,10 @@ Answer conversationally and helpfully — about their training plan, specific ex
   try {
     response = await callAiProxy({
       feature: "chat",
-      model: isOpus ? "claude-opus-5" : "claude-haiku-4-5-20251001",
-      max_tokens: isOpus ? 1400 : 600,
-      ...(isOpus ? { output_config: { effort: "low" } } : {}),
+      // Kurdish: Claude Opus 5.5 at medium effort — the extra thinking noticeably improves Sorani grammar and wording.
+      model: isOpus ? "claude-opus-5-5" : "claude-haiku-4-5-20251001",
+      max_tokens: isOpus ? 4000 : 600,
+      ...(isOpus ? { output_config: { effort: "medium" } } : {}),
       system: systemPrompt,
       // The last 20 messages are plenty of context and keep each question cheap.
       messages: history.slice(-20).map((m) => ({ role: m.role, content: m.content })),
